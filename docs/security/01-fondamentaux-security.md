@@ -22,8 +22,7 @@ puis à accorder l’accès en fonction de ce niveau.
 signifier que le serveur ne peut pas confirmer ton identité  
 
 <span style="color: green;">**HTTP 403 Authorization problem :**</span> **Forbidden** 
-signifier que le serveur connait ton identité, mais tu n'as pas les 
-droites necessaries 
+signifier que le serveur connait ton identité, mais l'acces demander n'est pas autorisé .
 
 <span style="color: green;">**Role :**</span> représente le type d'utilisateur dans l'application 
 (ADMIN, ORGANIZER, USER).
@@ -36,9 +35,9 @@ représente une autorité reconnue par spring security.elle peut correspond
 a un role ou a une permission (ROLE_ADMIN, CREATE_EVENT).
 
 
-<span style="color: green;">**Moindre Privilège :**</span> Il consiste à donner 
+<span style="color: green;">**Moindre Privilège :**</span> **Il consiste à donner 
 à chaque utilisateur uniquement les permissions nécessaires pour accomplir 
-ses tâches, sans lui accorder des privilèges supplémentaires.
+ses tâches, sans lui accorder des privilèges supplémentaires.**
 En Darija : kol utilisateur khasso yakhod ghir les permissions li mhtaj f khdmto, machi kolchi.
 
 
@@ -518,5 +517,27 @@ En Darija : Application dyalk kat3ayet l API externe bach tjib données, walakin
 - Vérifier l'authenticité des réponses.
 - Gérer correctement les erreurs et les délais d'attente.
 - Ne jamais faire confiance automatiquement aux API externes.
+
+
+###  **Defense in Depth (Défense en profondeur).**
+**La défense en profondeur est une stratégie de sécurité qui consiste à mettre en place plusieurs couches de protection afin d'empêcher une attaque ou de limiter ses conséquences si une protection échoue.**
+Hiya stratégie fin kandiro plusieurs couches de protection f application dyalna. Ila l'attaquant 9der ydouz mn wa7d couche, kayl9a couche khra kat7mina. Ma kan3tamdouch 3la protection wa7da.
+
+**Exemple dans EventPro :**
+> Pour protéger l'accès aux comptes utilisateurs, EventPro utilise plusieurs couches :
+> 1. Frontend : Validation des formulaires avant l'envoi.
+> 2. Backend : Validation des données reçues.
+> 3. Authentification : Vérification de l'identité avec JWT.
+> 4. Autorisation : Vérification des rôles et permissions avec Spring Security.
+> 5. Communication : Utilisation de HTTPS pour protéger les échanges.
+> 6. Base de données : Protection des données et limitation des accès.
+
+**Risques évités ou réduits :**
+> - Accès non autorisé aux comptes.
+> - Vol ou modification des données.
+> - Exploitation des vulnérabilités.
+> - Compromission complète de l'application.
+
+
 
 
