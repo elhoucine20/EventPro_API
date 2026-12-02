@@ -1,4 +1,4 @@
-
+  
 
 # 2.1. Architecture des filtres
 ### [1. Premier composant : DelegatingFilterProxy]()
@@ -182,3 +182,144 @@ Un utilisateur authentifié avec :
 Mora, ila Controller bgha y3rf chkon howa user connecté, y9der yjib **Authentication** men **SecurityContextHolder**.
 
 **Remarque** : par défaut, Spring Security kayst3mel **ThreadLocal** bach kol thread ykoun 3ando contexte dyal sécurité dyalo.
+
+
+# 2.3 — Gestion des rôles et authorities
+**Maintenant, nous allons apprendre comment Spring Security gère les droits d'accès de cet utilisateur.**
+
+## [2.3.1 — La notion de Role]()
+**Un Role est un rôle qui représente le niveau de responsabilité d'un utilisateur dans une application. 
+Il permet de regrouper plusieurs droits selon le profil de l'utilisateur.**
+Role howa wa7d le profil kayhdd chno l'utilisateur y9der ydir f l'application.
+
+
+## [2.3.2 — GrantedAuthority]()
+**GrantedAuthority est une interface Spring Security qui représente une autorité (un droit) accordée à un utilisateur.
+Spring Security utilise ces autorités pour décider si un utilisateur peut accéder à une ressource.**
+
+**GrantedAuthority** katkhli Spring Security y3rf les rôles w les permissions li 3and user, bach y9rr wach ysmh lih ydkhol l chi endpoint ola la.
+
+## [2.3.3 — Le préfixe ROLE_]()
+**ROLE_** est un préfixe conventionnel utilisé par Spring Security pour identifier les autorités qui représentent des rôles.
+
+**ROLE_** howa wa7d prefix kanzidouh 9bel smit role bach Spring Security y3ref belli had **GrantedAuthority** katmattel un rôle.
+
+**Remarque**
+
+- **hasRole("ADMIN")** → Spring ajoute **ROLE_** par default.
+- **hasAuthority("ROLE_ADMIN")** → tu écris l'autorité complète.
+
+## [2.3.4 — Différence entre hasRole() et hasAuthority()]()
+
+.requestMatchers("/api/admin/**").hasRole("ADMIN")
+
+.requestMatchers("/api/events/**").hasAuthority("EVENT_CREATE")
+
+
+- La première règle vérifie le rôle ADMIN.
+- La deuxième vérifie une permission précise : créer un événement.
+
+## [2.3.5 — Mapping des rôles dans EventPro]()
+**Le mapping des rôles consiste à associer chaque rôle aux fonctionnalités et aux ressources auxquelles il peut accéder.**
+Daba khasna nhddo f EventPro kol role chno y9der ydir, w chno ma y9derch ydir.
+
+- .requestMatchers("/api/admin/**")
+.hasRole("ADMIN")
+- .requestMatchers("/api/organizer/**")
+.hasAnyRole("ADMIN", "ORGANIZER")
+- .requestMatchers("/api/events/**")
+.hasAnyRole("ADMIN", "ORGANIZER", "USER")
+
+# 2.4 — Évolution de la configuration Spring Security
+
+## [2.4.1 — L'ancienne configuration : WebSecurityConfigurerAdapter]()
+**WebSecurityConfigurerAdapter** est une classe abstraite fournie par Spring 
+Security. Elle permettait aux développeurs de personnaliser la configuration 
+de sécurité en utilisant l'héritage (extends).
+
+**en darija**
+Spring Security kan kay3tina wa7d class wajda smitha **WebSecurityConfigurerAdapter**.
+7na kancréew class dyalna SecurityConfig, w kandiro extends bach nwertho menha.
+Mn be3d, kan3awdo nktbo method configure() bach n7eddo les règles de sécurité dyal application.
+
+**exemple**
+
+>@Configuration\
+>@EnableWebSecurity\
+public class SecurityConfig extends WebSecurityConfigurerAdapter {
+> 
+>    @Override\
+>    protected void configure(HttpSecurity http) throws Exception {
+>        **http**\
+>            **.authorizeRequests()**\
+>            **.antMatchers("/api/public/...").permitAll()**\
+>            **.antMatchers("/api/admin/...").hasRole("ADMIN")**\
+>           **.anyRequest().authenticated();**\
+>    }\
+>}
+
+## [2.4.2 — Dépréciation et suppression]()
+
+**C'est quoi Deprecated ?**
+: une classe ou une méthode dépréciée est toujours disponible, 
+mais son utilisation est déconseillée. Le framework propose 
+généralement une nouvelle approche.
+
+
+> **Deprecated** \
+kat3ni belli Spring ba9a katwfr  had class, walakin ma b9atch katnsa7na
+nesta3mloha, 7it kayna tariqa jdida.
+
+- Spring Security 5.7 : [**WebSecurityConfigurerAdapter** devient deprecated.]()
+- Spring Security 6.0 : [la classe est supprimée.]()
+
+>**Pourquoi ce changement ?** :
+Spring Security a adopté une configuration plus flexible basée sur les Beans, sans obliger le développeur à utiliser l'héritage (extends).
+
+## [2.4.3 — La configuration moderne avec SecurityFilterChain]()
+
+L'idée principale : au lieu de faire **extends WebSecurityConfigurerAdapter**, 
+on crée une méthode qui retourne un objet **SecurityFilterChain**.
+
+**exemple**
+>@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+            throws Exception {
+
+        http.authorizeHttpRequests(auth -> auth
+            .requestMatchers("/api/public/**").permitAll()
+            .requestMatchers("/api/admin/**").hasRole("ADMIN")
+            .anyRequest().authenticated()
+        );
+
+        return http.build();
+    }
+    }
+
+## [2.4.4. Comparer les deux approches avec des exemples de code.]()
+
+**Les deux approches permettent de configurer les mêmes règles d'autorisation (`permitAll()`, `hasRole()`, `authenticated()`).**
+
+La différence réside dans la manière de configurer Spring Security :
+
+- **Ancienne approche :** on utilisait l'héritage avec `WebSecurityConfigurerAdapter` et on redéfinissait la méthode `configure(HttpSecurity http)`.
+- **Nouvelle approche :** on utilise une méthode annotée avec `@Bean` qui retourne un objet `SecurityFilterChain`, sans avoir besoin d'héritage.
+
+
+# 2.5. Traitement d'une requête HTTP sécurisée (Schéma obligatoire)
+
+**Client HTTP** [==>]() **Tomcat / Servlet Container** [==>]() `DelegatingFilterProxy` [==>]()
+`FilterChainProxy` [==>]()`SecurityFilterChain` [==>]() Filtres Spring Security [==>]()
+Filtre d'authentification [==>]() `AuthenticationManager` [==>]() `ProviderManager` [==>]()
+`AuthenticationProvider` [==>]() `UserDetailsService` [==>]() `UserDetails` [==>]() `PasswordEncoder` [==>]()
+Vérification du mot de passe [==>]() `Authentication` authentifiée [==>]() `SecurityContextHolder`
+[==>]() `ExceptionTranslationFilter` [==>]() `AuthorizationFilter` [==>]() Accès autorisé ? [==>]()
+ c'est oui [==>]() **DispatcherServlet** [==>]() controller 
+ c'est no [==>]() 403 Forbidden
+
+
+
