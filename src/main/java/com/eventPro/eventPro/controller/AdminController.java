@@ -16,6 +16,11 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+
+//
+import org.springframework.security.core.Authentication;
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor
@@ -53,5 +58,19 @@ public class AdminController {
     @PatchMapping("/remboursements/{id}/approuver")
     public RemboursementResponse approuverRemboursement(@PathVariable UUID id, @RequestParam UUID adminId) {
         return adminService.approuverRemboursement(adminId, id);
+    }
+
+
+
+
+
+    // security
+    @GetMapping("/dashboard")
+    public Map<String, Object> dashboard(Authentication authentication) {
+        return Map.of(
+                "message", "Bienvenue dans le dashboard administrateur",
+                "username", authentication.getName(),
+                "authorities", authentication.getAuthorities()
+        );
     }
 }
