@@ -60,17 +60,4 @@ public class AdminController {
         return adminService.approuverRemboursement(adminId, id);
     }
 
-
-
-
-
-    // security
-    @GetMapping("/dashboard")
-    public Map<String, Object> dashboard(Authentication authentication) {
-        return Map.of(
-                "message", "Bienvenue dans le dashboard administrateur",
-                "username", authentication.getName(),
-                "authorities", authentication.getAuthorities()
-        );
-    }
 }

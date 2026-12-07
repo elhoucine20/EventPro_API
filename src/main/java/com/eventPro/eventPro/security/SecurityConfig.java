@@ -1,6 +1,5 @@
 package com.eventPro.eventPro.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,32 +15,22 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final RestAuthenticationEntryPoint authenticationEntryPoint;
-    private final RestAccessDeniedHandler accessDeniedHandler;
-
+    private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
+    private final RestAccessDeniedHandler restAccessDeniedHandler;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http)throws Exception{
-
-        // Active Http Basic
-        // serveur kaygol l client belli had l'application katsta3mel HTTP Basic, w smit had l'espace d'authentification hiya EventPro.
-        // realm : Le realm est un nom que le serveur utilise pour identifier une zone ou un contexte d'authentification.
-        //http.authorizeHttpRequests(auth->auth.anyRequest().authenticated()) // doit authentifie pour any request
-          //      .httpBasic(basic->basic.realmName("EventPro"));
-
-
-       // http.authorizeHttpRequests(auth -> auth
-         //     .requestMatchers(HttpMethod.GET, "/api/events/**").permitAll()
-           //     .anyRequest().authenticated()
-        //).httpBasic(basic->basic.realmName("EventPro"));
-
-
 
         // configuration session en mode stateless
         // On choisit STATELESS : chaque requete khasha tjib m3aha les informations d'authentification f Header (Authorization: Basic <credentials>)
@@ -53,12 +42,15 @@ public class SecurityConfig {
         // imta nkhdmo biha : navigateur kayseft cookie automatiquement m3a request. Site khayb y9der y7awel ykhlli navigateur yseft request bla ma user y3ref. CSRF kay7mi men had l'attaque.
         http.csrf(csrf->csrf.disable());
 
-        // activation cord
+        // gestion des erreurs
+        http.exceptionHandling(ex -> ex
+                .authenticationEntryPoint(restAuthenticationEntryPoint)
+                .accessDeniedHandler(restAccessDeniedHandler));
+
+        // CORS
         http.cors(Customizer.withDefaults());
 
         http.authorizeHttpRequests(auth -> auth
-
-
 
                 // eventes
                 // Consultation publique des événements
@@ -77,7 +69,6 @@ public class SecurityConfig {
                 .requestMatchers("/api/admin/**")
                 .hasRole("ADMIN")
 
-
                 // reservation
                         // Création de réservation
                         .requestMatchers(HttpMethod.POST, "/api/events/*/reservations")
@@ -94,9 +85,6 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/reservations/*/annuler")
                         .hasRole("CLIENT")
 
-
-
-
                 // paiments
                         // Paiement d'une réservation
                         .requestMatchers(HttpMethod.POST, "/api/reservations/*/paiement")
@@ -105,8 +93,6 @@ public class SecurityConfig {
                         // Consultation du paiement
                         .requestMatchers(HttpMethod.GET, "/api/reservations/*/paiement")
                         .hasAnyRole("CLIENT", "ADMIN")
-
-
 
                 // roumborcements
                         // Demande de remboursement
@@ -126,21 +112,18 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/checkin")
                         .hasAnyRole("AGENT_CONTROLE", "ADMIN")
 
-
                 // Endpoints complémentaires
                 .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
 
+                // swagger
+                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
                 // Autres routes
                 .anyRequest().authenticated()
 
-        ).httpBasic(basic -> basic.realmName("EventPro"));
-
-
-        http.exceptionHandling(exception -> exception
-                .authenticationEntryPoint(authenticationEntryPoint)
-                .accessDeniedHandler(accessDeniedHandler)
-        );
+        ).httpBasic(basic -> basic
+                .realmName("EventPro")
+                .authenticationEntryPoint(restAuthenticationEntryPoint));
 
         return http.build();
     }
@@ -151,38 +134,29 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-
-
     @Bean
-    public UserDetailsService userDetailsService(
-            PasswordEncoder passwordEncoder) {
-
-        UserDetails admin = User.withUsername("admin")
-                .password(passwordEncoder.encode("Admin@123"))
-                .roles("ADMIN")
-                .build();
-
-        UserDetails organisateur = User.withUsername("organisateur")
-                .password(passwordEncoder.encode("Orga@123"))
-                .roles("ORGANISATEUR")
-                .build();
-
-        UserDetails client = User.withUsername("client")
-                .password(passwordEncoder.encode("Client@123"))
-                .roles("CLIENT")
-                .build();
-
-        UserDetails agent = User.withUsername("agent")
-                .password(passwordEncoder.encode("Agent@123"))
-                .roles("AGENT_CONTROLE")
-                .build();
-
-        return new InMemoryUserDetailsManager(
-                admin, organisateur, agent, client
-        );
+    public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder,
+                                                 SecurityUsersProperties props) {
+        List<UserDetails> users = props.users().stream()
+                .map(u -> (UserDetails) User.withUsername(u.username())
+                        .password(passwordEncoder.encode(u.password()))
+                        .roles(u.role())
+                        .build())
+                .toList();
+        return new InMemoryUserDetailsManager(users);
     }
-
     // InMemoryUserDetailsManager permet de créer et de gérer des utilisateurs directement en mémoire, sans utiliser une base de données.
 
+    // CORS
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(List.of("http://localhost:4200"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
+    }
 
 }

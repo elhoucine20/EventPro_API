@@ -1,0 +1,7 @@
+eventpro:
+  security:
+    users:
+      - { username: admin,        password: "Admin@123",  role: ADMIN }
+      - { username: organisateur, password: "Orga@123",   role: ORGANISATEUR }
+      - { username: agent,        password: "Agent@123",  role: AGENT_CONTROLE }
+      - { username: client,       password: "Client@123", role: CLIENT }
