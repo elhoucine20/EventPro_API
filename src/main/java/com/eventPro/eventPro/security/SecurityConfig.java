@@ -134,7 +134,7 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    @Bean
+   /* @Bean
     public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder,
                                                  SecurityUsersProperties props) {
         List<UserDetails> users = props.users().stream()
@@ -144,7 +144,19 @@ public class SecurityConfig {
                         .build())
                 .toList();
         return new InMemoryUserDetailsManager(users);
-    }
+    }*/
+   @Bean
+   public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {
+       UserDetails admin = User.withUsername("admin")
+               .password(passwordEncoder.encode("Admin@123")).roles("ADMIN").build();
+       UserDetails organisateur = User.withUsername("organisateur")
+               .password(passwordEncoder.encode("Orga@123")).roles("ORGANISATEUR").build();
+       UserDetails client = User.withUsername("client")
+               .password(passwordEncoder.encode("Client@123")).roles("CLIENT").build();
+       UserDetails agent = User.withUsername("agent")
+               .password(passwordEncoder.encode("Agent@123")).roles("AGENT_CONTROLE").build();
+       return new InMemoryUserDetailsManager(admin, organisateur, agent, client);
+   }
     // InMemoryUserDetailsManager permet de créer et de gérer des utilisateurs directement en mémoire, sans utiliser une base de données.
 
     // CORS
