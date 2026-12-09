@@ -150,7 +150,8 @@ pipeline {
 
         stage('Publication') {
             when {
-                expression { env.GIT_BRANCH in ['origin/main', 'origin/master','feature/jwt'] }
+                expression { env.GIT_BRANCH in ['feature/jwt'] }
+
             }
             steps {
                 sh '''
