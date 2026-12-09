@@ -11,6 +11,8 @@ import com.eventPro.eventPro.model.*;
 import com.eventPro.eventPro.model.enums.StatusEvenment;
 import com.eventPro.eventPro.model.enums.StatutReservation;
 import com.eventPro.eventPro.repository.*;
+import com.eventPro.eventPro.security.AuthenticatedUser;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -41,8 +43,8 @@ public class ReservationService {
 
 
     @Transactional
-    public ReservationResponse create(UUID eventId, ReservationRequest request){
-        Client client = findClient(request.clientId()); // le client
+    public ReservationResponse create(UUID eventId, ReservationRequest request, AuthenticatedUser currentUser){
+        Client client = findClient(resolveClientId(request.clientId(),currentUser)); // le client vient du token
         Event event = findEvent(eventId); // l'evénment
         LocalDateTime now = LocalDateTime.now();  // la date actuel
 
@@ -92,17 +94,21 @@ public class ReservationService {
         return  reservationMapper.toResponse(reservationRepository.save(reservation));
     }
 
+
     // get reservation by id
     @Transactional(readOnly = true)
-    public ReservationResponse getById(UUID id , UUID clientId){
+    public ReservationResponse getById(UUID id , AuthenticatedUser currentUser){
         Reservation reservation = findReservation(id);
-        checkOwner(reservation,clientId);
+        checkAccess(reservation,currentUser);
         return reservationMapper.toResponse(reservation);
     }
 
     // historique des reservation de client
     @Transactional
-    public Page<ReservationResponse> listByClient(UUID clientId, Pageable pageable){
+    public Page<ReservationResponse> listByClient(UUID clientId, Pageable pageable,AuthenticatedUser currentUser){
+        if (!currentUser.isAdmin() && !clientId.equals(currentUser.id())){
+            throw new ForbiddenOperationException("Vous ne pouvez consulter que vos propres reservations");
+        }
         if (!clientRepository.existsById(clientId)){
             throw new ResourceNotFoundException("Client Introuvable "+clientId);
         }
@@ -111,11 +117,11 @@ public class ReservationService {
 
     // annulation de reservation que ne paye pas
     @Transactional
-    public ReservationResponse annuler(UUID id , UUID clientId){
+    public ReservationResponse annuler(UUID id , AuthenticatedUser currentUser){
         Reservation reservation = reservationRepository.findByIdForUpdate(id)
                 .orElseThrow(()-> new ResourceNotFoundException("Reservation introuvable : " + id));
                 //findReservation(id);
-        checkOwner(reservation, clientId);
+        checkAccess(reservation, currentUser);
 
         if (reservation.getStatut() != StatutReservation.PENDING_PAYMENT){
             throw new BusinessRuleException("seule une reservation en ettente de paiment peut etre annuler");
@@ -262,4 +268,30 @@ public class ReservationService {
         return reference;
     }
 
+
+    // apre jwt
+
+    // ADMIN : tout est permis. Sinon la reservation doit appartenir a l'utilisateur connecte (sinon 403)
+    private void checkAccess(Reservation reservation, AuthenticatedUser currentUser){
+        if (currentUser.isAdmin()) {
+            return;
+        }
+        if (!reservation.getClient().getId().equals(currentUser.id())){
+            throw new ForbiddenOperationException("Cette reservation ne vous appartient pas");
+        }
+    }
+
+    // Pour qui reserve-t-on ? CLIENT : toujours lui-meme. ADMIN : le client indique dans la requete.
+    private UUID resolveClientId(UUID requestedClientId, AuthenticatedUser currentUser) {
+        if (currentUser.isAdmin()) {
+            if (requestedClientId == null) {
+                throw new BusinessRuleException("clientId est obligatoire pour un administrateur");
+            }
+            return requestedClientId;
+        }
+        if (requestedClientId != null && !requestedClientId.equals(currentUser.id())){
+            throw new ForbiddenOperationException("Vous ne pouvez pas reserver pour un autre client");
+        }
+        return currentUser.id();
+    }
 }

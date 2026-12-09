@@ -14,4 +14,9 @@ public record AuthenticatedUser(UUID id, String email, RoleUser role) implements
         return email;
     }
 
+    // raccourci utilise par les services pour les controles de propriete
+    public boolean isAdmin(){
+        return role == RoleUser.ADMIN;
+    }
+
 }

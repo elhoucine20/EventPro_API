@@ -2,6 +2,7 @@ package com.eventPro.eventPro.controller;
 
 import com.eventPro.eventPro.dto.reservation.ReservationRequest;
 import com.eventPro.eventPro.dto.reservation.ReservationResponse;
+import com.eventPro.eventPro.security.AuthenticatedUser;
 import com.eventPro.eventPro.service.ReservationService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -27,29 +29,29 @@ public class ReservationController {
     @PostMapping("/events/{eventId}/reservations")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create reservation")
-    public ReservationResponse create(@PathVariable UUID eventId, @Valid @RequestBody ReservationRequest request) {
-        return reservationService.create(eventId, request);
+    public ReservationResponse create(@PathVariable UUID eventId, @Valid @RequestBody ReservationRequest request, @AuthenticationPrincipal AuthenticatedUser currentUser) {
+        return reservationService.create(eventId, request,currentUser);
     }
 
     @GetMapping("/reservations/{id}")
     @Operation(summary = "Lister by id")
-    public ReservationResponse getById(@PathVariable UUID id, @RequestParam UUID clientId) {
-        return reservationService.getById(id, clientId);
+    public ReservationResponse getById(@PathVariable UUID id, @AuthenticationPrincipal AuthenticatedUser currentUser) {
+        return reservationService.getById(id, currentUser);
     }
 
     @GetMapping("/clients/{clientId}/reservations")
     @Operation(summary = "Lister by client id")
     public PagedModel<ReservationResponse> listByClient(@PathVariable UUID clientId,
                                                         @PageableDefault(size = 10, sort = "dateCreation", direction = Sort.Direction.DESC)
-                                                        Pageable pageable) {
+                                                        Pageable pageable,@AuthenticationPrincipal AuthenticatedUser currentUser) {
 
-        return new PagedModel<>(reservationService.listByClient(clientId, pageable));
+        return new PagedModel<>(reservationService.listByClient(clientId, pageable,currentUser));
     }
 
     @PatchMapping("/reservations/{id}/annuler")
     @Operation(summary = "annulation de reservation")
-    public ReservationResponse annuler(@PathVariable UUID id, @RequestParam UUID clientId) {
-        return reservationService.annuler(id, clientId);
+    public ReservationResponse annuler(@PathVariable UUID id, @AuthenticationPrincipal AuthenticatedUser currentUser) {
+        return reservationService.annuler(id, currentUser);
     }
 
 }

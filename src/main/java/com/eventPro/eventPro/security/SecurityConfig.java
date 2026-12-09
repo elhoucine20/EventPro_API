@@ -1,6 +1,7 @@
 package com.eventPro.eventPro.security;
 
 import lombok.RequiredArgsConstructor;
+import lombok.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -34,6 +35,9 @@ public class SecurityConfig {
 
     private final JwtService jwtService;
 
+    // origines autorisees (CORS) : http://localhost:4200 en dev, le vrai domaine en prod
+    private List<String> allowedOrigins;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http)throws Exception{
 
@@ -59,85 +63,74 @@ public class SecurityConfig {
 
         http.authorizeHttpRequests(auth -> auth
 
-                // eventes
-                // Consultation publique des événements
-                .requestMatchers(HttpMethod.GET, "/api/events/**")
-                .permitAll()
-
-                // Création d'événements
-                .requestMatchers(HttpMethod.POST, "/api/events")
-                .hasAnyRole("ORGANISATEUR", "ADMIN")
-
-                // Publication d'événements
-                .requestMatchers(HttpMethod.PUT, "/api/events/*/publier")
-                .hasAnyRole("ORGANISATEUR", "ADMIN")
-
-                // Administration
-                .requestMatchers("/api/admin/**")
-                .hasRole("ADMIN")
-
-                // reservation
-                        // Création de réservation
-                        .requestMatchers(HttpMethod.POST, "/api/events/*/reservations")
-                        .hasRole("CLIENT")
-
-                        // Consultation des réservations
-                        .requestMatchers(HttpMethod.GET, "/api/reservations/**")
-                        .hasAnyRole("CLIENT", "ADMIN")
-
-                        .requestMatchers(HttpMethod.GET, "/api/clients/*/reservations")
-                        .hasAnyRole("CLIENT", "ADMIN")
-
-                        // Annulation de réservation
-                        .requestMatchers(HttpMethod.PATCH, "/api/reservations/*/annuler")
-                        .hasRole("CLIENT")
-
-                // paiments
-                        // Paiement d'une réservation
-                        .requestMatchers(HttpMethod.POST, "/api/reservations/*/paiement")
-                        .hasRole("CLIENT")
-
-                        // Consultation du paiement
-                        .requestMatchers(HttpMethod.GET, "/api/reservations/*/paiement")
-                        .hasAnyRole("CLIENT", "ADMIN")
-
-                // roumborcements
-                        // Demande de remboursement
-                        .requestMatchers(HttpMethod.POST, "/api/reservations/*/remboursements")
-                        .hasAnyRole("CLIENT", "ADMIN")
-
-                        // Consultation des remboursements
-                        .requestMatchers(HttpMethod.GET, "/api/reservations/*/remboursements")
-                        .hasAnyRole("CLIENT", "ADMIN")
-
-                //checkin billets
-                        // Vérification d'un billet
-                        .requestMatchers(HttpMethod.GET, "/api/billets/*/verification")
-                        .hasAnyRole("AGENT_CONTROLE", "ADMIN")
-
-                        // Validation / compostage d'un billet
-                        .requestMatchers(HttpMethod.POST, "/api/checkin")
-                        .hasAnyRole("AGENT_CONTROLE", "ADMIN")
-
-                // JWT
-                // Endpoints d'authentification publics (le logout recoit le refresh token dans le body)
-                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
-                        "/api/auth/refresh", "/api/auth/logout")
-                .permitAll()
-
-                // Endpoints complémentaires
-                .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
-
-                // swagger
+                // Public : inscription, connexion, Swagger =====
+                .requestMatchers(HttpMethod.POST,"/api/auth/register", "/api/auth/login",
+                        "/api/auth/refresh", "/api/auth/logout").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
-                // Autres routes
+                // page d'erreur interne de Spring : sans cette regle, une erreur 500 serait transformee en 401
+                .requestMatchers("/error").permitAll()
+                // supervision : /health public (monitoring), tout le reste d'actuator reserve a l'ADMIN
+                .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/actuator/**").hasRole("ADMIN")
+
+                //Utilisateur connecte
+                .requestMatchers(HttpMethod.GET,"/api/auth/me").authenticated()
+
+                // Administration
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/users","/api/users/**").hasRole("ADMIN")
+
+
+                // Events
+                // consultation des promotions : utilisateurs authentifies
+                .requestMatchers(HttpMethod.GET,"/api/events/*/promotions").authenticated()
+                //consultation des events publier
+                .requestMatchers(HttpMethod.GET,"/api/events", "/api/events/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/organisateurs/*/events").hasAnyRole("ORGANISATEUR", "ADMIN")
+
+                // creation, modification, publication, annulation : ORGANISATEUR (proprietaire, verifie au service) ou ADMIN
+                .requestMatchers(HttpMethod.POST, "/api/events").hasAnyRole("ORGANISATEUR", "ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/events/*").hasAnyRole("ORGANISATEUR", "ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/api/events/*/publier", "/api/events/*/annuler")
+                .hasAnyRole("ORGANISATEUR", "ADMIN")
+
+                // Categories de billets et promotions (creation / modification / suppression)
+                .requestMatchers(HttpMethod.POST, "/api/events/*/categories", "/api/events/*/promotions")
+                .hasAnyRole("ORGANISATEUR", "ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/categories/*", "/api/promotions/*")
+                .hasAnyRole("ORGANISATEUR", "ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/categories/*", "/api/promotions/*")
+                .hasAnyRole("ORGANISATEUR", "ADMIN")
+
+
+                // Reservations (CLIENT proprietaire ou ADMIN : la propriete est verifiee au service)
+                .requestMatchers(HttpMethod.POST, "/api/events/*/reservations").hasAnyRole("CLIENT", "ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/api/reservations/*/annuler").hasAnyRole("CLIENT", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/clients/*/reservations").hasAnyRole("CLIENT", "ADMIN")
+
+
+                // Billets : CLIENT proprietaire, ORGANISATEUR, AGENT, ADMIN (AVANT GET /api/reservations/**)
+                .requestMatchers(HttpMethod.GET, "/api/reservations/*/billets", "/api/clients/*/billets")
+                .hasAnyRole("CLIENT", "ORGANISATEUR", "AGENT_CONTROLE", "ADMIN")
+
+
+                // Paiements et remboursements
+                .requestMatchers(HttpMethod.POST, "/api/reservations/*/paiement").hasAnyRole("CLIENT", "ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/reservations/*/remboursements").hasAnyRole("CLIENT", "ADMIN")
+
+                // Consultation d'une reservation (et de son paiement / remboursements)
+                .requestMatchers(HttpMethod.GET, "/api/reservations/**").hasAnyRole("CLIENT", "ADMIN")
+
+                // Controle d'acces : AGENT ou ADMIN
+                .requestMatchers(HttpMethod.GET, "/api/billets/*/verification").hasAnyRole("AGENT_CONTROLE", "ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/checkin").hasAnyRole("AGENT_CONTROLE", "ADMIN")
+
+
+                // Toute autre route non declaree : authentification obligatoire
                 .anyRequest().authenticated()
 
-        ).httpBasic(basic -> basic
-                .realmName("EventPro")
-                .authenticationEntryPoint(restAuthenticationEntryPoint));
-
+        );
         return http.build();
     }
 
@@ -151,7 +144,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:4200"));
+        config.setAllowedOrigins(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

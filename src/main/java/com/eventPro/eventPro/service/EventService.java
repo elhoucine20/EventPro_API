@@ -14,6 +14,7 @@ import com.eventPro.eventPro.model.enums.StatusEvenment;
 import com.eventPro.eventPro.repository.CategorieBilletRepository;
 import com.eventPro.eventPro.repository.EventRepository;
 import com.eventPro.eventPro.repository.OrganisateurRepository;
+import com.eventPro.eventPro.security.AuthenticatedUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -35,10 +36,10 @@ public class EventService {
     private final DisponibiliteService disponibiliteService;
 
     @Transactional
-    public EventResponse create(EventRequest request) {
+    public EventResponse create(EventRequest request, AuthenticatedUser currentUser) {
         validateDates(request);
         validateCategories(request.categories());
-        Organisateur organisateur = findOrganisateur(request.organisateurId());
+        Organisateur organisateur = findOrganisateur(resolveOrganisateurId(request.organisateurId(), currentUser));
 
         Event event = eventMapper.toEntity(request);
         event.setStatut(StatusEvenment.DRAFT);
@@ -50,10 +51,11 @@ public class EventService {
     }
 
     @Transactional
-    public EventResponse update(UUID id,EventRequest request){
+    public EventResponse update(UUID id,EventRequest request,AuthenticatedUser currentUser){
 
         Event event = findEvent(id);
-        checkOwner(event,request.organisateurId());
+        checkOwner(event, currentUser);
+        checkOwner(event,request.organisateurId()); //
         if (event.getStatut() != StatusEvenment.DRAFT){
             throw new BusinessRuleException("seul l'event en draft peut etre modifier");
         }
@@ -63,9 +65,9 @@ public class EventService {
     }
 
     @Transactional
-    public EventResponse publier(UUID id, UUID organisateurId) {
+    public EventResponse publier(UUID id, AuthenticatedUser currentUser) {
         Event event = findEvent(id);
-        checkOwner(event, organisateurId);
+        checkOwner(event, currentUser);
 
         if (event.getStatut() != StatusEvenment.DRAFT) {
             throw new BusinessRuleException("Seul un evenement en draft peut etre publie");
@@ -79,9 +81,9 @@ public class EventService {
         return toResponse(event);
     }
     @Transactional
-    public EventResponse annuler(UUID id, UUID organisateurId) {
+    public EventResponse annuler(UUID id, AuthenticatedUser currentUser) {
         Event event = findEvent(id);
-        checkOwner(event, organisateurId);
+        checkOwner(event, currentUser);
         if (event.getStatut() == StatusEvenment.CANCELLED || event.getStatut() == StatusEvenment.COMPLETED) {
             throw new BusinessRuleException("cette evenement est deja annule ou terminer");
         }
@@ -103,7 +105,12 @@ public class EventService {
         return toResponses(eventRepository.findByStatut(StatusEvenment.PUBLISHED, pageable));    }
 
     @Transactional(readOnly = true)
-    public Page<EventResponse> listByOrganisateur(UUID organisateurId, Pageable pageable) {
+    public Page<EventResponse> listByOrganisateur(UUID organisateurId, Pageable pageable,AuthenticatedUser currentUser) {
+        // un organisateur ne voit que ses propres evenements (brouillons inclus) ; l'ADMIN voit tout
+        if (!currentUser.isAdmin() && !organisateurId.equals(currentUser.id())) {
+            throw new ForbiddenOperationException("Vous ne pouvez consulter que vos propres evenements");
+        }
+
         if (!organisateurRepository.existsById(organisateurId)) {
             throw new ResourceNotFoundException("Organisateur introuvable : " + organisateurId);
         }
@@ -190,5 +197,31 @@ public class EventService {
                         .build())
                 .toList();
         categorieBilletRepository.saveAll(entities);
+    }
+
+
+    // apres jwt
+    // ADMIN : tout est permis. Sinon l'evenement doit appartenir a l'organisateur connecte (sinon 403)
+    private void checkOwner(Event event, AuthenticatedUser currentUser){
+        if (currentUser.isAdmin()) {
+            return;
+        }
+        if (!event.getOrganisateur().getId().equals(currentUser.id())){
+            throw new ForbiddenOperationException("vous n'etes pas l'organisateur de cette evenment");
+        }
+    }
+
+    // ORGANISATEUR : toujours lui-meme. ADMIN : l'organisateur indique dans la requete.
+    private UUID resolveOrganisateurId(UUID requestedId, AuthenticatedUser currentUser){
+        if (currentUser.isAdmin()) {
+            if (requestedId == null) {
+                throw new BusinessRuleException("organisateurId est obligatoire pour un administrateur");
+            }
+            return requestedId;
+        }
+        if (requestedId != null && !requestedId.equals(currentUser.id())){
+            throw new ForbiddenOperationException("Vous ne pouvez pas creer un evenement pour un autre organisateur");
+        }
+        return currentUser.id();
     }
 }

@@ -1,4 +1,4 @@
 jwt:
-  secret: ZGV2LXNlY3JldC1ldmVudHByby1taW5pbXVtLTI1Ni1iaXRzLTEyMzQ1Ng==
-  access-expiration-ms: 900000
-  refresh-expiration-ms: 604800000
+  secret: ${JWT_SECRET:kMsurrerENqyJ2avXm7pkk9XiKwC2p8s0unXTxx66FE=}
+  access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
+  refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}

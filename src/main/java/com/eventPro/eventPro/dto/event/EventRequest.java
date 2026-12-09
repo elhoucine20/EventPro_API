@@ -37,7 +37,6 @@ public record EventRequest(
         @NotNull(message = "La date de clôture de vente est obligatoire")
         LocalDateTime dateClotureVente,
 
-        @NotNull(message = "L'organisateur est obligatoire")
         UUID organisateurId,
 
 
