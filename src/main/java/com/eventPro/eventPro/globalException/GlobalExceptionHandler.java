@@ -4,6 +4,7 @@ import com.eventPro.eventPro.exception.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -92,5 +93,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(TicketInvalidException.class)
     public ResponseEntity<ErrorResponse> handleTicketInvalid(TicketInvalidException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), null);
+    }
+
+
+    // JWT
+    // login avec mauvais email / mot de passe : message generique (ne revele pas si l'email existe)
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
+        return build(HttpStatus.UNAUTHORIZED, "Email ou mot de passe incorrect", null);
+    }
+
+    // refresh token invalide, revoque ou expire
+    @ExceptionHandler(InvalidTokenException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidToken(InvalidTokenException ex) {
+        return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), null);
     }
 }

@@ -4,7 +4,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -15,6 +17,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -29,13 +32,14 @@ public class SecurityConfig {
     private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
     private final RestAccessDeniedHandler restAccessDeniedHandler;
 
+    private final JwtService jwtService;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http)throws Exception{
 
         // configuration session en mode stateless
-        // On choisit STATELESS : chaque requete khasha tjib m3aha les informations d'authentification f Header (Authorization: Basic <credentials>)
-        http.sessionManagement(session
-                                                   ->session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        // chaque requete khasha tjib m3aha les informations d'authentification f Header (Authorization: Basic <credentials>)
+        http.sessionManagement(session ->session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
 
 
         // desactice CSRF : API REST stateless sans authentification basée sur les cookies
@@ -49,6 +53,9 @@ public class SecurityConfig {
 
         // CORS
         http.cors(Customizer.withDefaults());
+
+        // filter de JWT pass avant le filter de login
+        http.addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
 
         http.authorizeHttpRequests(auth -> auth
 
@@ -112,6 +119,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/checkin")
                         .hasAnyRole("AGENT_CONTROLE", "ADMIN")
 
+                // JWT
+                // Endpoints d'authentification publics (le logout recoit le refresh token dans le body)
+                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
+                        "/api/auth/refresh", "/api/auth/logout")
+                .permitAll()
+
                 // Endpoints complémentaires
                 .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
 
@@ -134,31 +147,6 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-   /* @Bean
-    public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder,
-                                                 SecurityUsersProperties props) {
-        List<UserDetails> users = props.users().stream()
-                .map(u -> (UserDetails) User.withUsername(u.username())
-                        .password(passwordEncoder.encode(u.password()))
-                        .roles(u.role())
-                        .build())
-                .toList();
-        return new InMemoryUserDetailsManager(users);
-    }*/
-   @Bean
-   public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {
-       UserDetails admin = User.withUsername("admin")
-               .password(passwordEncoder.encode("Admin@123")).roles("ADMIN").build();
-       UserDetails organisateur = User.withUsername("organisateur")
-               .password(passwordEncoder.encode("Orga@123")).roles("ORGANISATEUR").build();
-       UserDetails client = User.withUsername("client")
-               .password(passwordEncoder.encode("Client@123")).roles("CLIENT").build();
-       UserDetails agent = User.withUsername("agent")
-               .password(passwordEncoder.encode("Agent@123")).roles("AGENT_CONTROLE").build();
-       return new InMemoryUserDetailsManager(admin, organisateur, agent, client);
-   }
-    // InMemoryUserDetailsManager permet de créer et de gérer des utilisateurs directement en mémoire, sans utiliser une base de données.
-
     // CORS
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
@@ -169,6 +157,13 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
         return source;
+    }
+
+    // JWT
+    // Expose l'AuthenticationManager de Spring : utilise par AuthService.login
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
+        return config.getAuthenticationManager();
     }
 
 }

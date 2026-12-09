@@ -31,8 +31,8 @@ public abstract class User {
     @Column(nullable = false)
     protected String password;
 
-    @Column(nullable = false)
-    private String salt;
+    //@Column(nullable = false)
+    //private String salt;
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)

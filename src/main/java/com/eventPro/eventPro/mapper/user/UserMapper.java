@@ -15,46 +15,42 @@ import java.util.List;
 @Component
 public class UserMapper {
 
-    public Client toClient(RegisterClientRequest request,String hashPassword,String salt){
+    public Client toClient(RegisterClientRequest request,String hashPassword){
         return Client.builder()
                 .name(request.name())
                 .email(request.email())
                 .password(hashPassword)
-                .salt(salt)
                 .role(RoleUser.CLIENT)
                 .phone(request.phone())
                 .build();
     }
 
 
-    public AgentControle toAgent(RegisterAgentRequest request,String hashPassword,String salt){
+    public AgentControle toAgent(RegisterAgentRequest request,String hashPassword){
         return AgentControle.builder()
                 .name(request.name())
                 .email(request.email())
                 .password(hashPassword)
-                .salt(salt)
                 .role(RoleUser.AGENT_CONTROLE)
                 .build();
     }
 
 
-    public Administrateur toAdmin(RegisterAdminRequest request, String hashPassword, String salt){
+    public Administrateur toAdmin(RegisterAdminRequest request, String hashPassword){
         return Administrateur.builder()
                 .name(request.name())
                 .email(request.email())
                 .password(hashPassword)
-                .salt(salt)
                 .role(RoleUser.ADMIN)
                 .build();
     }
 
 
-    public Organisateur toOrganisateur(RegisterOrganisateurRequest request,String hashPassword,String salt){
+    public Organisateur toOrganisateur(RegisterOrganisateurRequest request,String hashPassword){
         return Organisateur.builder()
                 .name(request.name())
                 .email(request.email())
                 .password(hashPassword)
-                .salt(salt)
                 .role(RoleUser.ORGANISATEUR)
                 .nomOrganisation(request.nomOrganisation())
                 .build();

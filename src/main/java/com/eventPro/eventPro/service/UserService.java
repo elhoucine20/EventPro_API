@@ -1,7 +1,5 @@
 package com.eventPro.eventPro.service;
 
-import com.eventPro.eventPro.dto.admin.RegisterAdminRequest;
-import com.eventPro.eventPro.dto.agent.RegisterAgentRequest;
 import com.eventPro.eventPro.dto.user.RegisterClientRequest;
 import com.eventPro.eventPro.dto.user.RegisterOrganisateurRequest;
 import com.eventPro.eventPro.dto.user.UserResponse;
@@ -10,7 +8,7 @@ import com.eventPro.eventPro.exception.ResourceNotFoundException;
 import com.eventPro.eventPro.mapper.user.UserMapper;
 import com.eventPro.eventPro.model.User;
 import com.eventPro.eventPro.repository.UserRepository;
-import com.eventPro.eventPro.util.PasswordUtils;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,44 +21,28 @@ import java.util.UUID;
 public class UserService {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
-    private final PasswordUtils passwordUtils;
+
+    // PasswordEncoder
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional
     public UserResponse registerClient(RegisterClientRequest request){
-        checkEmailAvailable(request.email());
-        String salt = passwordUtils.generateSalt();
-        String hashPassword = passwordUtils.hashPassword(request.password(),salt);
-        User saved = userRepository.save(userMapper.toClient(request,hashPassword,salt));
-        return userMapper.toResponse(saved);
+        String email = request.email().trim().toLowerCase();
+        checkEmailAvailable(email);
+        String hashPassword = passwordEncoder.encode(request.password());
+        User user = userMapper.toClient(request,hashPassword);
+        user.setEmail(email);
+        return userMapper.toResponse(userRepository.save(user));
     }
 
     @Transactional
     public UserResponse registerOrganisateur(RegisterOrganisateurRequest request){
-        checkEmailAvailable(request.email());
-        String salt = passwordUtils.generateSalt();
-        String hashPassword = passwordUtils.hashPassword(request.password(),salt);
-        User saved = userRepository.save(userMapper.toOrganisateur(request,hashPassword,salt));
-        return userMapper.toResponse(saved);
-    }
-
-    // agent
-    @Transactional
-    public UserResponse registerAgent(RegisterAgentRequest req) {
-        checkEmailAvailable(req.email());
-        String salt = passwordUtils.generateSalt();
-        String hash = passwordUtils.hashPassword(req.password(), salt);
-        User saved = userRepository.save(userMapper.toAgent(req, hash, salt));
-        return userMapper.toResponse(saved);
-    }
-
-    // admin
-    @Transactional
-    public UserResponse registerAdmin(RegisterAdminRequest req) {
-        checkEmailAvailable(req.email());
-        String salt = passwordUtils.generateSalt();
-        String hash = passwordUtils.hashPassword(req.password(), salt);
-        User saved = userRepository.save(userMapper.toAdmin(req, hash, salt));
-        return userMapper.toResponse(saved);
+        String email = request.email().trim().toLowerCase();
+        checkEmailAvailable(email);
+        String hashPassword = passwordEncoder.encode(request.password());
+        User user = userMapper.toOrganisateur(request, hashPassword);
+        user.setEmail(email);
+        return userMapper.toResponse(userRepository.save(user));
     }
 
     @Transactional(readOnly = true)

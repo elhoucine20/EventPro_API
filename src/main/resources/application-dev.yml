@@ -1,0 +1,4 @@
+jwt:
+  secret: ZGV2LXNlY3JldC1ldmVudHByby1taW5pbXVtLTI1Ni1iaXRzLTEyMzQ1Ng==
+  access-expiration-ms: 900000
+  refresh-expiration-ms: 604800000

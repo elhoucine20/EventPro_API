@@ -1,25 +1,21 @@
 package com.eventPro.eventPro.service;
 
-import com.eventPro.eventPro.dto.admin.RegisterAdminRequest;
-import com.eventPro.eventPro.dto.agent.RegisterAgentRequest;
 import com.eventPro.eventPro.dto.user.RegisterClientRequest;
 import com.eventPro.eventPro.dto.user.RegisterOrganisateurRequest;
 import com.eventPro.eventPro.dto.user.UserResponse;
 import com.eventPro.eventPro.exception.EmailAlreadyUsedException;
 import com.eventPro.eventPro.exception.ResourceNotFoundException;
 import com.eventPro.eventPro.mapper.user.UserMapper;
-import com.eventPro.eventPro.model.Administrateur;
-import com.eventPro.eventPro.model.AgentControle;
 import com.eventPro.eventPro.model.Client;
 import com.eventPro.eventPro.model.Organisateur;
 import com.eventPro.eventPro.model.User;
 import com.eventPro.eventPro.repository.UserRepository;
-import com.eventPro.eventPro.util.PasswordUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Optional;
@@ -36,7 +32,7 @@ class UserServiceTest {
     @Mock
     private UserMapper userMapper;
     @Mock
-    private PasswordUtils passwordUtils;
+    private PasswordEncoder passwordEncoder;
 
     @InjectMocks
     private UserService userService; // le vrai service, avec les faux repository/mapper dedans
@@ -59,9 +55,8 @@ class UserServiceTest {
 
         // l'email n'existe pas (Mockito retourne false par defaut, je le mets pour etre clair)
         when(userRepository.existsByEmail("lahcen@gmail.com")).thenReturn(false);
-        when(passwordUtils.generateSalt()).thenReturn("salt123");
-        when(passwordUtils.hashPassword("12345678", "salt123")).thenReturn("hash123");
-        when(userMapper.toClient(request, "hash123", "salt123")).thenReturn(client);
+        when(passwordEncoder.encode("12345678")).thenReturn("hash123");
+        when(userMapper.toClient(request, "hash123")).thenReturn(client);
         when(userRepository.save(client)).thenReturn(client);
         when(userMapper.toResponse(client)).thenReturn(response);
 
@@ -70,7 +65,7 @@ class UserServiceTest {
 
         // ASSERT
         assertSame(response, result);                       // le service retourne la reponse du mapper
-        verify(passwordUtils).hashPassword("12345678", "salt123"); // le password est hashe avec le salt
+        verify(passwordEncoder).encode("12345678"); // le password est hashe avec le salt
         verify(userRepository).save(client);                // le client est sauvegarde
     }
 
@@ -85,7 +80,6 @@ class UserServiceTest {
         assertThrows(EmailAlreadyUsedException.class, () -> userService.registerClient(request));
 
         verify(userRepository, never()).save(any());          // jamais sauvegarde
-        verify(passwordUtils, never()).generateSalt();        // on n'a meme pas commence a hasher
     }
 
     // =====================================================================
@@ -99,9 +93,8 @@ class UserServiceTest {
         Organisateur orga = mock(Organisateur.class);
         UserResponse response = OneResponse();
 
-        when(passwordUtils.generateSalt()).thenReturn("salt123");
-        when(passwordUtils.hashPassword("12345678", "salt123")).thenReturn("hash123");
-        when(userMapper.toOrganisateur(request, "hash123", "salt123")).thenReturn(orga);
+        when(passwordEncoder.encode("12345678")).thenReturn("hash123");
+        when(userMapper.toOrganisateur(request, "hash123")).thenReturn(orga);
         when(userRepository.save(orga)).thenReturn(orga);
         when(userMapper.toResponse(orga)).thenReturn(response);
 
@@ -126,77 +119,6 @@ class UserServiceTest {
         verify(userRepository, never()).save(any());
     }
 
-    // =====================================================================
-    // registerAgent
-    // =====================================================================
-    @Test
-    void registerAgent_valide_hashLePasswordEtSauvegarde() {
-        // ARRANGE
-        RegisterAgentRequest request = new RegisterAgentRequest("agent", "agent@gmail.com", "12345678");
-        AgentControle agent = mock(AgentControle.class);
-        UserResponse response = OneResponse();
-
-        when(passwordUtils.generateSalt()).thenReturn("salt123");
-        when(passwordUtils.hashPassword("12345678", "salt123")).thenReturn("hash123");
-        when(userMapper.toAgent(request, "hash123", "salt123")).thenReturn(agent);
-        when(userRepository.save(agent)).thenReturn(agent);
-        when(userMapper.toResponse(agent)).thenReturn(response);
-
-        // ACT
-        UserResponse result = userService.registerAgent(request);
-
-        // ASSERT
-        assertSame(response, result);
-        verify(userRepository).save(agent);
-    }
-
-    @Test
-    void registerAgent_emailDejaUtilise_exceptionEtRienNEstSauvegarde() {
-        // ARRANGE
-        RegisterAgentRequest request = new RegisterAgentRequest("agent", "agent@gmail.com", "12345678");
-        when(userRepository.existsByEmail("agent@gmail.com")).thenReturn(true);
-
-        // ACT + ASSERT
-        assertThrows(EmailAlreadyUsedException.class, () -> userService.registerAgent(request));
-
-        verify(userRepository, never()).save(any());
-    }
-
-    // =====================================================================
-    // registerAdmin
-    // =====================================================================
-    @Test
-    void registerAdmin_valide_hashLePasswordEtSauvegarde() {
-        // ARRANGE
-        RegisterAdminRequest request = new RegisterAdminRequest("admin", "admin@gmail.com", "12345678");
-        Administrateur admin = mock(Administrateur.class);
-        UserResponse response = OneResponse();
-
-        when(passwordUtils.generateSalt()).thenReturn("salt123");
-        when(passwordUtils.hashPassword("12345678", "salt123")).thenReturn("hash123");
-        when(userMapper.toAdmin(request, "hash123", "salt123")).thenReturn(admin);
-        when(userRepository.save(admin)).thenReturn(admin);
-        when(userMapper.toResponse(admin)).thenReturn(response);
-
-        // ACT
-        UserResponse result = userService.registerAdmin(request);
-
-        // ASSERT
-        assertSame(response, result);
-        verify(userRepository).save(admin);
-    }
-
-    @Test
-    void registerAdmin_emailDejaUtilise_exceptionEtRienNEstSauvegarde() {
-        // ARRANGE
-        RegisterAdminRequest request = new RegisterAdminRequest("admin", "admin@gmail.com", "12345678");
-        when(userRepository.existsByEmail("admin@gmail.com")).thenReturn(true);
-
-        // ACT + ASSERT
-        assertThrows(EmailAlreadyUsedException.class, () -> userService.registerAdmin(request));
-
-        verify(userRepository, never()).save(any());
-    }
 
     // =====================================================================
     // getById
