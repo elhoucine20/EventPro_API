@@ -9,8 +9,8 @@
 	<relativePath/> <!-- lookup parent from repository -->
 </parent>
 <groupId>com.eventPro</groupId>
-<artifactId>eventPro</artifactId>
-<version>0.0.1-SNAPSHOT</version>
+<artifactId>eventpro-api</artifactId>
+	<version>1.0.0</version>
 <packaging>jar</packaging>
 <name/>
 <description/>

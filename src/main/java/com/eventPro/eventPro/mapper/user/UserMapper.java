@@ -1,7 +1,5 @@
 package com.eventPro.eventPro.mapper.user;
 
-import com.eventPro.eventPro.dto.admin.RegisterAdminRequest;
-import com.eventPro.eventPro.dto.agent.RegisterAgentRequest;
 import com.eventPro.eventPro.dto.user.RegisterClientRequest;
 import com.eventPro.eventPro.dto.user.RegisterOrganisateurRequest;
 import com.eventPro.eventPro.dto.user.UserResponse;
@@ -26,24 +24,6 @@ public class UserMapper {
     }
 
 
-    public AgentControle toAgent(RegisterAgentRequest request,String hashPassword){
-        return AgentControle.builder()
-                .name(request.name())
-                .email(request.email())
-                .password(hashPassword)
-                .role(RoleUser.AGENT_CONTROLE)
-                .build();
-    }
-
-
-    public Administrateur toAdmin(RegisterAdminRequest request, String hashPassword){
-        return Administrateur.builder()
-                .name(request.name())
-                .email(request.email())
-                .password(hashPassword)
-                .role(RoleUser.ADMIN)
-                .build();
-    }
 
 
     public Organisateur toOrganisateur(RegisterOrganisateurRequest request,String hashPassword){

@@ -43,9 +43,12 @@ services:
     depends_on:
       db:
         condition: service_healthy       # l'application ne démarre que lorsque la base répond
+    env_file:
+      - .env                         # JWT_SECRET, JWT_*_EXPIRATION_MS, POSTGRES_* ...
+
     environment:
-      SPRING_PROFILES_ACTIVE: prod
-      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-eventpro}
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-evntPro-APi}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-eventpro}
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}"
       JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}

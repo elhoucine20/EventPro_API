@@ -51,16 +51,15 @@ public class EventService {
     }
 
     @Transactional
-    public EventResponse update(UUID id,EventRequest request,AuthenticatedUser currentUser){
+    public EventResponse update(UUID id, EventRequest request, AuthenticatedUser currentUser){
 
         Event event = findEvent(id);
-        checkOwner(event, currentUser);
-        checkOwner(event,request.organisateurId()); //
+        checkOwner(event, currentUser);   // owner wla ADMIN, c'est suffisant
         if (event.getStatut() != StatusEvenment.DRAFT){
             throw new BusinessRuleException("seul l'event en draft peut etre modifier");
         }
         validateDates(request);
-        eventMapper.updateEntity(request,event);
+        eventMapper.updateEntity(request, event);
         return toResponse(event);
     }
 

@@ -17,7 +17,7 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
                          AuthenticationException authException) throws IOException {
 
         // header obligatoire en Bearer  : dit au client quel schema utiliser
-        response.setHeader("WWW-Authenticate", "Bearer  realm=\"EventPro\"");
+        response.setHeader("WWW-Authenticate", "Bearer realm=\"EventPro\"");
         // message generique : ne revele pas si l'utilisateur existe
         SecurityErrorWriter.write(request, response, 401, "Unauthorized",
                 "Authentification requise ou identifiants invalides");
