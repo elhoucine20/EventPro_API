@@ -11,8 +11,6 @@ import java.util.UUID;
 
 public record ReservationRequest(
 
-        // TEMPORAIRE : sera remplacé par l'utilisateur connecté (Spring Security)
-        @NotNull(message = "Le client est obligatoire")
         UUID clientId,
 
         @Size(max = 50, message = "50 caracteres maximum")

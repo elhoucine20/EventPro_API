@@ -7,9 +7,7 @@ import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
 public record RemboursementRequest(
-        // TEMPORAIRE : sera remplacé par l'utilisateur connecté (Spring Security)
-        @NotNull(message = "Le client est obligatoire")
-        UUID clientId,
+
 
         @NotBlank(message = "Le motif est obligatoire")
         @Size(max = 255, message = "255 caractères maximum")

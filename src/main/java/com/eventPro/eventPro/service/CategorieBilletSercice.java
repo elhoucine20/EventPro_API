@@ -11,6 +11,7 @@ import com.eventPro.eventPro.model.Event;
 import com.eventPro.eventPro.model.enums.StatusEvenment;
 import com.eventPro.eventPro.repository.CategorieBilletRepository;
 import com.eventPro.eventPro.repository.EventRepository;
+import com.eventPro.eventPro.security.AuthenticatedUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +30,10 @@ public class CategorieBilletSercice {
     private final DisponibiliteService disponibiliteService;
 
     @Transactional
-    public CategorieBilletResponse create(UUID eventId, CategorieBilletRequest request){
+    public CategorieBilletResponse create(UUID eventId, CategorieBilletRequest request, AuthenticatedUser currentUser){
 
         Event event = findEvent(eventId);
-        checkOwner(event,request.organisateurId());
+        checkOwner(event, currentUser);
         checkEventActive(event);
         validate(request);
         checkNomUnique(eventId,request.nom());
@@ -56,10 +57,10 @@ public class CategorieBilletSercice {
                 .toList();    }
 
     @Transactional
-    public CategorieBilletResponse update(UUID id,CategorieBilletRequest request){
+    public CategorieBilletResponse update(UUID id,CategorieBilletRequest request,AuthenticatedUser currentUser){
         CategorieBillet categorie = findCategorie(id);
         Event event = categorie.getEvent();
-        checkOwner(event,request.organisateurId());
+        checkOwner(event, currentUser);
         checkEventActive(event);
         validate(request);
         if (!categorie.getNom().equalsIgnoreCase(request.nom())){
@@ -70,10 +71,10 @@ public class CategorieBilletSercice {
         return categorieBilletMapper.toResponse(categorie, places.get(categorie.getId()));    }
 
     @Transactional
-    public void delete(UUID id , UUID organisateurId){
+    public void delete(UUID id , AuthenticatedUser currentUser){
         CategorieBillet categorie = findCategorie(id);
         Event event = categorie.getEvent();
-        checkOwner(event,organisateurId);
+        checkOwner(event, currentUser);
         checkEventActive(event);
 
         if (event.getStatut() == StatusEvenment.PUBLISHED && categorieBilletRepository.countByEventId(event.getId()) <= 1){
@@ -94,8 +95,11 @@ public class CategorieBilletSercice {
                 .orElseThrow(() -> new ResourceNotFoundException("Categorie introuvable : " + id));
     }
 
-    private void checkOwner(Event event,UUID organisateurId){
-        if (!event.getOrganisateur().getId().equals(organisateurId)){
+    private void checkOwner(Event event, AuthenticatedUser currentUser){
+        if (currentUser.isAdmin()) {
+            return;
+        }
+        if (!event.getOrganisateur().getId().equals(currentUser.id())){
             throw new ForbiddenOperationException("vous n'este pas l'organiateur de cette event !!");
         }
     }

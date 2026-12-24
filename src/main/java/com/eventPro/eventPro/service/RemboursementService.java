@@ -23,6 +23,7 @@ import com.eventPro.eventPro.repository.PaiementRepository;
 import com.eventPro.eventPro.repository.PromotionRepository;
 import com.eventPro.eventPro.repository.RemboursementRepository;
 import com.eventPro.eventPro.repository.ReservationRepository;
+import com.eventPro.eventPro.security.AuthenticatedUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,12 +50,12 @@ public class RemboursementService {
 
     // les méthodes ci-dessous
     @Transactional
-    public RemboursementResponse demander(UUID reservationId, RemboursementRequest request) {
+    public RemboursementResponse demander(UUID reservationId, RemboursementRequest request, AuthenticatedUser currentUser) {
         LocalDateTime now = LocalDateTime.now();
 
         Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Réservation introuvable : " + reservationId));
-        checkOwner(reservation, request.clientId());
+        checkAccess(reservation, currentUser);
         checkRemboursable(reservation);
 
         Paiement paiement = paiementRepository.findByReservationId(reservationId)
@@ -90,10 +91,10 @@ public class RemboursementService {
     }
 
     @Transactional(readOnly = true)
-    public List<RemboursementResponse> getByReservation(UUID reservationId, UUID clientId) {
+    public List<RemboursementResponse> getByReservation(UUID reservationId, AuthenticatedUser currentUser) {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Réservation introuvable : " + reservationId));
-        checkOwner(reservation, clientId);
+        checkAccess(reservation, currentUser);
         return remboursementRepository.findByPaiementReservationIdOrderByDateDemandeDesc(reservationId).stream()
                 .map(remboursementMapper::toResponse)
                 .toList();
@@ -157,9 +158,13 @@ public class RemboursementService {
     }
 
     // heapers
-    private void checkOwner(Reservation reservation, UUID clientId) {
-        if (!reservation.getClient().getId().equals(clientId)) {
-            throw new ForbiddenOperationException("Cette réservation ne vous appartient pas");
+
+    private void checkAccess(Reservation reservation, AuthenticatedUser currentUser) {
+        if (currentUser.isAdmin()) {
+            return;
+        }
+        if (!reservation.getClient().getId().equals(currentUser.id())) {
+            throw new ForbiddenOperationException("Cette reservation ne vous appartient pas");
         }
     }
 

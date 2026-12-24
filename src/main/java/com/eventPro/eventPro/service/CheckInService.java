@@ -3,6 +3,7 @@ package com.eventPro.eventPro.service;
 import com.eventPro.eventPro.dto.ticket.CheckInRequest;
 import com.eventPro.eventPro.dto.ticket.TicketResponse;
 import com.eventPro.eventPro.dto.ticket.VerificationResponse;
+import com.eventPro.eventPro.exception.ForbiddenOperationException;
 import com.eventPro.eventPro.exception.ResourceNotFoundException;
 import com.eventPro.eventPro.exception.TicketAlreadyUsedException;
 import com.eventPro.eventPro.exception.TicketInvalidException;
@@ -12,12 +13,12 @@ import com.eventPro.eventPro.model.enums.StatusEvenment;
 import com.eventPro.eventPro.model.enums.StatutBillet;
 import com.eventPro.eventPro.repository.AgentControleRepository;
 import com.eventPro.eventPro.repository.BilletRepository;
+import com.eventPro.eventPro.security.AuthenticatedUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -28,14 +29,14 @@ public class CheckInService {
     private final TicketMapper ticketMapper;
 
     @Transactional(readOnly = true)
-    public VerificationResponse verifier(String code, UUID agentId) {
-        checkAgent(agentId);
+    public VerificationResponse verifier(String code, AuthenticatedUser currentUser) {
+        checkAgent(currentUser);
         return decrire(findBillet(normaliser(code)));
     }
 
     @Transactional
-    public VerificationResponse composter(CheckInRequest request) {
-        checkAgent(request.agentId());
+    public VerificationResponse composter(CheckInRequest request, AuthenticatedUser currentUser){
+        checkAgent(currentUser);
         String code = request.code();
 
         Billet avant = findBillet(code);
@@ -56,12 +57,14 @@ public class CheckInService {
     }
 
     // ---------- helpers ----------
-    private void checkAgent(UUID agentId) {
-        if (!agentControleRepository.existsById(agentId)) {
-            throw new ResourceNotFoundException("Agent introuvable : " + agentId);
+    private void checkAgent(AuthenticatedUser currentUser) {
+        if (currentUser.isAdmin()) {
+            return;
+        }
+        if (!agentControleRepository.existsById(currentUser.id())) {
+            throw new ForbiddenOperationException("Seul un agent de controle peut effectuer cette operation");
         }
     }
-
     private Billet findBillet(String code) {
         return billetRepository.findByCode(code)
                 .orElseThrow(() -> new ResourceNotFoundException("Billet introuvable : " + code));

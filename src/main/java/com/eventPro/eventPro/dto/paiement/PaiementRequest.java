@@ -10,10 +10,6 @@ import java.util.UUID;
 
 public record PaiementRequest(
 
-        // TEMPORAIRE : sera remplace par l'utilisateur connecte (Spring Security)
-        @NotNull(message = "Le client est obligatoire")
-        UUID clientId,
-
         @NotNull(message = "Le montant est obligatoire")
         @DecimalMin(value = "0.00", message = "Le montant ne peut pas etre negatif")
         BigDecimal montant,

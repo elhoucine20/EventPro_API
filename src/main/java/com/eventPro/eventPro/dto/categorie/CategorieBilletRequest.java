@@ -22,9 +22,7 @@ public record CategorieBilletRequest(
 
         @NotNull(message = "le quota par client est obligatoire")
         @Min(value = 1,message = "la quota doit etre au moins 1")
-        Integer quotaMaxParClient,
+        Integer quotaMaxParClient
 
-        @NotNull(message = "l'organisateur est obligatoire")
-        UUID organisateurId
 ) {
 }

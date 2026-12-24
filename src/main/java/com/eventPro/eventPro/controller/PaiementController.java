@@ -8,7 +8,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
-
+import com.eventPro.eventPro.security.AuthenticatedUser;
+import com.eventPro.eventPro.security.CurrentUser;   // controllers ghir
 
 @RestController
 @RequestMapping("/api")
@@ -19,17 +20,14 @@ public class PaiementController {
 
     @PostMapping("/reservations/{id}/paiement")
     public PaiementResponse payer(@PathVariable UUID id,
-                                  @Valid @RequestBody PaiementRequest request) {
-
-        //System.out.println("this is POST method");
-        return paiementService.payer(id, request);
+                                  @Valid @RequestBody PaiementRequest request,
+                                  @CurrentUser AuthenticatedUser currentUser) {
+        return paiementService.payer(id, request, currentUser);
     }
 
-    // TEMPORAIRE : clientId sera remplace par l'utilisateur connecte
     @GetMapping("/reservations/{id}/paiement")
     public PaiementResponse getByReservation(@PathVariable UUID id,
-                                             @RequestParam UUID clientId) {
-        return paiementService.getByReservation(id, clientId);
+                                             @CurrentUser AuthenticatedUser currentUser) {
+        return paiementService.getByReservation(id, currentUser);
     }
-
 }

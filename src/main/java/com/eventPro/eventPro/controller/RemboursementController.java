@@ -11,6 +11,10 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+import com.eventPro.eventPro.security.AuthenticatedUser;
+import com.eventPro.eventPro.security.CurrentUser;   // controllers ghir
+
+
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -21,14 +25,14 @@ public class RemboursementController {
     @PostMapping("/reservations/{id}/remboursements")
     @ResponseStatus(HttpStatus.CREATED)
     public RemboursementResponse demander(@PathVariable UUID id,
-                                          @Valid @RequestBody RemboursementRequest request) {
-        return remboursementService.demander(id, request);
+                                          @Valid @RequestBody RemboursementRequest request,
+                                          @CurrentUser AuthenticatedUser currentUser) {
+        return remboursementService.demander(id, request, currentUser);
     }
 
-    // TEMPORAIRE : clientId sera remplacé par l'utilisateur connecté
     @GetMapping("/reservations/{id}/remboursements")
     public List<RemboursementResponse> getByReservation(@PathVariable UUID id,
-                                                        @RequestParam UUID clientId) {
-        return remboursementService.getByReservation(id, clientId);
+                                                        @CurrentUser AuthenticatedUser currentUser) {
+        return remboursementService.getByReservation(id, currentUser);
     }
 }

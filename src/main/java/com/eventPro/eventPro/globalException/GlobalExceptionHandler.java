@@ -12,6 +12,9 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+
 @RestControllerAdvice // utilisant quand exception dans une controller
 public class GlobalExceptionHandler {
 
@@ -92,5 +95,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(TicketInvalidException.class)
     public ResponseEntity<ErrorResponse> handleTicketInvalid(TicketInvalidException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), null);
+    }
+
+
+    // Securite : token sans role metier exploitable -> 403 (sinon le catch-all le transformerait en 500)
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+        return build(HttpStatus.FORBIDDEN, "Acces refuse : droits insuffisants pour cette ressource", null);
+    }
+
+    // Securite : pas d'authentification dans le contexte -> 401
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
+        return build(HttpStatus.UNAUTHORIZED, "Authentification requise", null);
     }
 }

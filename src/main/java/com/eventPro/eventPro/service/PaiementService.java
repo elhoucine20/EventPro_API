@@ -14,6 +14,7 @@ import com.eventPro.eventPro.paiement.PaymentResult;
 import com.eventPro.eventPro.repository.BilletRepository;
 import com.eventPro.eventPro.repository.PaiementRepository;
 import com.eventPro.eventPro.repository.ReservationRepository;
+import com.eventPro.eventPro.security.AuthenticatedUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,10 +38,12 @@ public class PaiementService {
 
 
     @Transactional
-    public PaiementResponse payer(UUID reservationId, PaiementRequest request){
+    public PaiementResponse payer(UUID reservationId, PaiementRequest request, AuthenticatedUser currentUser){
         LocalDateTime now = LocalDateTime.now();
         Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Reservation introuvable : " + reservationId));
+
+        checkAccess(reservation, currentUser);   // proprietaire ou ADMIN, AVANT l'idempotence
 
         // NOUVEAU : idempotence
         Optional<Paiement> deja = paiementRepository.findByIdempotencyKey(request.idempotencyKey());
@@ -48,7 +51,7 @@ public class PaiementService {
             return replay(deja.get(), reservationId, request.montant());
         }
 
-        checkOwner(reservation, request.clientId());
+        checkAccess(reservation, currentUser);
         checkPayable(reservation, now);
         checkMontant(reservation, request.montant());                 // NOUVEAU
 
@@ -75,10 +78,10 @@ public class PaiementService {
 
     //
     @Transactional(readOnly = true)
-    public PaiementResponse getByReservation(UUID reservationId, UUID clientId) {
+    public PaiementResponse getByReservation(UUID reservationId, AuthenticatedUser currentUser) {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Reservation introuvable : " + reservationId));
-        checkOwner(reservation, clientId);
+        checkAccess(reservation, currentUser);
         Paiement paiement = paiementRepository.findByReservationId(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Aucun paiement pour cette reservation"));
         return paiementMapper.toResponse(paiement);
@@ -87,8 +90,11 @@ public class PaiementService {
 
 
     // heapers
-    private void checkOwner(Reservation reservation, UUID clientId) {
-        if (!reservation.getClient().getId().equals(clientId)) {
+    private void checkAccess(Reservation reservation, AuthenticatedUser currentUser) {
+        if (currentUser.isAdmin()) {
+            return;
+        }
+        if (!reservation.getClient().getId().equals(currentUser.id())) {
             throw new ForbiddenOperationException("Cette reservation ne vous appartient pas");
         }
     }
