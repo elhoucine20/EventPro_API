@@ -92,7 +92,7 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.4.0
     restart: unless-stopped
-    command: [ "start-dev" ]
+    command: [ "start-dev", "--import-realm" ]
     depends_on:
       keycloak-db:
         condition: service_healthy
@@ -107,6 +107,8 @@ services:
       - "${KC_PORT:-8180}:8080"
     networks:
       - iam-net
+    volumes:
+      - ./keycloak/eventpro-realm.json:/opt/keycloak/data/import/eventpro-realm.json:ro
 
   mailpit:
     image: axllent/mailpit:latest
@@ -115,6 +117,7 @@ services:
       - "127.0.0.1:8025:8025"
     networks:
       - iam-net
+
 
   jenkins:
     build: ./ci_cd/jenkins

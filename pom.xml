@@ -128,6 +128,13 @@
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
 
+
+
+		<!-- Security + OAuth2 Resource Server : validation des JWT émis par Keycloak -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+		</dependency>
 	</dependencies>
 
 	<build>
