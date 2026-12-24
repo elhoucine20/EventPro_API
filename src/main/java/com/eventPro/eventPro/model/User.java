@@ -29,12 +29,11 @@ public abstract class User {
     protected String email ;
 
     @Column(nullable = false)
-    protected String password;
-
-    @Column(nullable = false)
-    private String salt;
-
-    @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     private RoleUser role;
+
+    // Identifiant Keycloak (claim "sub" du JWT) : lien entre le compte Keycloak et cette ligne.
+    // nullable : les anciens utilisateurs locaux n'en ont pas ; unique : un compte Keycloak = une seule ligne
+    @Column(name = "keycloak_id", unique = true)
+    protected UUID keycloakId;
 }

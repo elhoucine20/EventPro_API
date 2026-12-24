@@ -16,7 +16,7 @@ import java.util.List;
 @Table(name = "clients")
 public class Client extends User{
 
-    @Column(nullable = false)
+    @Column
     private String phone;
 
     @OneToMany(mappedBy = "client")

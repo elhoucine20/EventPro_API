@@ -16,4 +16,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     public boolean existsByEmail(String email);
     public Optional<User> findByEmail(String email);
     Page<User> findByRole(RoleUser role, Pageable pageable);
+
+    // lien JWT -> utilisateur local (sub du token)
+    Optional<User> findByKeycloakId(UUID keycloakId);
 }

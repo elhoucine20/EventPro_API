@@ -15,7 +15,7 @@ import java.util.List;
 @NoArgsConstructor
 public class Organisateur extends User{
 
-    @Column(nullable = false)
+    @Column
     private String nomOrganisation;
 
     @OneToMany(mappedBy = "organisateur")
