@@ -16,6 +16,7 @@ import com.eventPro.eventPro.repository.ReservationRepository;
 import com.eventPro.eventPro.repository.projection.CleMontant;
 import com.eventPro.eventPro.repository.projection.CleQuantite;
 import com.eventPro.eventPro.repository.projection.CleQuantiteMontant;
+import com.eventPro.eventPro.security.AuthenticatedUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,7 +40,12 @@ public class StatsService {
     private final RemboursementRepository remboursementRepository;
 
     @Transactional(readOnly = true)
-    public OrganisateurStatsResponse statsOrganisateur(UUID organisateurId) {
+    public OrganisateurStatsResponse statsOrganisateur(UUID organisateurId, AuthenticatedUser currentUser) {
+
+        if (!currentUser.isAdmin() && !organisateurId.equals(currentUser.id())) {
+            throw new ForbiddenOperationException("Vous ne pouvez consulter que vos propres statistiques");
+        }
+
         Organisateur organisateur = organisateurRepository.findById(organisateurId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organisateur introuvable : " + organisateurId));
         List<EventStatsResponse> events = construireStats(eventRepository.findAllByOrganisateurId(organisateurId));
@@ -57,10 +63,10 @@ public class StatsService {
     }
 
     @Transactional(readOnly = true)
-    public EventStatsResponse statsEvent(UUID eventId, UUID organisateurId) {
+    public EventStatsResponse statsEvent(UUID eventId, AuthenticatedUser currentUser) {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Événement introuvable : " + eventId));
-        if (!event.getOrganisateur().getId().equals(organisateurId)) {
+        if (!currentUser.isAdmin() && !event.getOrganisateur().getId().equals(currentUser.id())) {
             throw new ForbiddenOperationException("Vous n'êtes pas l'organisateur de cet événement");
         }
 

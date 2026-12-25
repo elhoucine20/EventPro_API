@@ -1,6 +1,8 @@
 package com.eventPro.eventPro.controller;
 
 import com.eventPro.eventPro.dto.ticket.TicketResponse;
+import com.eventPro.eventPro.security.AuthenticatedUser;
+import com.eventPro.eventPro.security.CurrentUser;
 import com.eventPro.eventPro.service.TicketService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -19,17 +21,16 @@ public class TicketController {
 
     private final TicketService ticketService;
 
-    // TEMPORAIRE : clientId sera remplacé par l'utilisateur connecté
     @GetMapping("/reservations/{id}/billets")
     public List<TicketResponse> listByReservation(@PathVariable UUID id,
-                                                  @RequestParam UUID clientId) {
-        return ticketService.listByReservation(id, clientId);
+                                                  @CurrentUser AuthenticatedUser currentUser) {
+        return ticketService.listByReservation(id, currentUser);
     }
 
     @GetMapping("/clients/{clientId}/billets")
     public PagedModel<TicketResponse> listByClient(
             @PathVariable UUID clientId,
-            @PageableDefault(size = 10, sort = "dateEmission", direction = Sort.Direction.DESC) Pageable pageable) {
-        return new PagedModel<>(ticketService.listByClient(clientId, pageable));
-    }
-}
+            @PageableDefault(size = 10, sort = "dateEmission", direction = Sort.Direction.DESC) Pageable pageable,
+            @CurrentUser AuthenticatedUser currentUser) {
+        return new PagedModel<>(ticketService.listByClient(clientId, pageable, currentUser));
+    }}

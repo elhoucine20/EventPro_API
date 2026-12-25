@@ -68,7 +68,7 @@ public class SecurityConfig {
 
                 // ===== Events =====
                 // promotions d'un event : utilisateurs authentifies (AVANT les GET publics)
-                .requestMatchers(HttpMethod.GET, "/api/events/*/promotions").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/events/*/promotions").hasAnyRole("ORGANISATEUR", "ADMIN")
                 // catalogue public : liste, detail, categories de billets
                 .requestMatchers(HttpMethod.GET, "/api/events", "/api/events/*", "/api/events/*/categories").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/organisateurs/*/events").hasAnyRole("ORGANISATEUR", "ADMIN")
@@ -87,6 +87,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/categories/*", "/api/promotions/*")
                 .hasAnyRole("ORGANISATEUR", "ADMIN")
 
+                // statistiques : ORGANISATEUR (proprietaire verifie au service) ou ADMIN
+                .requestMatchers(HttpMethod.GET, "/api/organisateurs/*/stats", "/api/events/*/stats")
+                .hasAnyRole("ORGANISATEUR", "ADMIN")
+
                 // ===== Reservations (CLIENT proprietaire ou ADMIN : la propriete est verifiee au service) =====
                 .requestMatchers(HttpMethod.POST, "/api/events/*/reservations").hasAnyRole("CLIENT", "ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/reservations/*/annuler").hasAnyRole("CLIENT", "ADMIN")
@@ -94,7 +98,7 @@ public class SecurityConfig {
 
                 // ===== Billets (AVANT GET /api/reservations/**) =====
                 .requestMatchers(HttpMethod.GET, "/api/reservations/*/billets", "/api/clients/*/billets")
-                .hasAnyRole("CLIENT", "ORGANISATEUR", "AGENT_CONTROLE", "ADMIN")
+                .hasAnyRole("CLIENT", "ORGANISATEUR", "ADMIN")
 
                 // ===== Paiements et remboursements =====
                 .requestMatchers(HttpMethod.POST, "/api/reservations/*/paiement").hasAnyRole("CLIENT", "ADMIN")

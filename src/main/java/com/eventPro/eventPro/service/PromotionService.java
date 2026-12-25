@@ -12,6 +12,7 @@ import com.eventPro.eventPro.model.enums.StatusEvenment;
 import com.eventPro.eventPro.model.enums.TypeReduction;
 import com.eventPro.eventPro.repository.EventRepository;
 import com.eventPro.eventPro.repository.PromotionRepository;
+import com.eventPro.eventPro.security.AuthenticatedUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,9 +31,9 @@ public class PromotionService {
     private final PromotionMapper promotionMapper;
 
     @Transactional
-    public PromotionResponse create(UUID eventId, PromotionRequest request) {
+    public PromotionResponse create(UUID eventId, PromotionRequest request, AuthenticatedUser currentUser) {
         Event event = findEvent(eventId);
-        checkOwner(event, request.organisateurId());
+        checkOwner(event, currentUser);
         checkEventActive(event);
         validate(request);
         checkCodeUnique(eventId, request.code());
@@ -43,19 +44,19 @@ public class PromotionService {
     }
 
     @Transactional(readOnly = true)
-    public List<PromotionResponse> listByEvent(UUID eventId, UUID organisateurId) {
+    public List<PromotionResponse> listByEvent(UUID eventId, AuthenticatedUser currentUser) {
         Event event = findEvent(eventId);
-        checkOwner(event, organisateurId);
+        checkOwner(event, currentUser);
         return promotionRepository.findByEventId(eventId).stream()
                 .map(promotionMapper::toResponse)
                 .toList();
     }
 
     @Transactional
-    public PromotionResponse update(UUID id, PromotionRequest request) {
+    public PromotionResponse update(UUID id, PromotionRequest request,AuthenticatedUser currentUser) {
         Promotion promotion = findPromotion(id);
         Event event = promotion.getEvent();
-        checkOwner(event, request.organisateurId());
+        checkOwner(event, currentUser);
         checkEventActive(event);
         validate(request);
 
@@ -74,9 +75,9 @@ public class PromotionService {
     }
 
     @Transactional
-    public void delete(UUID id, UUID organisateurId) {
+    public void delete(UUID id, AuthenticatedUser currentUser) {
         Promotion promotion = findPromotion(id);
-        checkOwner(promotion.getEvent(), organisateurId);
+        checkOwner(promotion.getEvent(), currentUser);
         if (promotion.getNombreUtilisations() > 0) {
             throw new BusinessRuleException("Impossible de supprimer une promotion deja utilisee");
         }
@@ -96,12 +97,14 @@ public class PromotionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Promotion introuvable : " + id));
     }
 
-    private void checkOwner(Event event, UUID organisateurId) {
-        if (!event.getOrganisateur().getId().equals(organisateurId)) {
+    private void checkOwner(Event event, AuthenticatedUser currentUser) {
+        if (currentUser.isAdmin()) {
+            return;
+        }
+        if (!event.getOrganisateur().getId().equals(currentUser.id())) {
             throw new ForbiddenOperationException("Vous n'etes pas l'organisateur de cet evenement");
         }
     }
-
     private void checkEventActive(Event event) {
         if (event.getStatut() == StatusEvenment.CANCELLED || event.getStatut() == StatusEvenment.COMPLETED) {
             throw new BusinessRuleException("Impossible de gerer les promotions d'un evenement annule ou termine");

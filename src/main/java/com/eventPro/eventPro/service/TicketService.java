@@ -8,6 +8,7 @@ import com.eventPro.eventPro.model.Reservation;
 import com.eventPro.eventPro.repository.BilletRepository;
 import com.eventPro.eventPro.repository.ClientRepository;
 import com.eventPro.eventPro.repository.ReservationRepository;
+import com.eventPro.eventPro.security.AuthenticatedUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,23 +28,43 @@ public class TicketService {
     private final TicketMapper ticketMapper;
 
     @Transactional(readOnly = true)
-    public List<TicketResponse> listByReservation(UUID reservationId, UUID clientId) {
+    public List<TicketResponse> listByReservation(UUID reservationId, AuthenticatedUser currentUser) {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Réservation introuvable : " + reservationId));
-        if (!reservation.getClient().getId().equals(clientId)) {
-            throw new ForbiddenOperationException("Cette réservation ne vous appartient pas");
-        }
+        checkAccess(reservation, currentUser);
         return billetRepository.findByLigneReservationReservationId(reservationId).stream()
                 .map(ticketMapper::toResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public Page<TicketResponse> listByClient(UUID clientId, Pageable pageable) {
+    public Page<TicketResponse> listByClient(UUID clientId, Pageable pageable, AuthenticatedUser currentUser) {
+        // seul le client lui-meme (ou l'ADMIN) consulte la liste de ses billets
+        if (!currentUser.isAdmin() && !clientId.equals(currentUser.id())) {
+            throw new ForbiddenOperationException("Vous ne pouvez consulter que vos propres billets");
+        }
         if (!clientRepository.existsById(clientId)) {
             throw new ResourceNotFoundException("Client introuvable : " + clientId);
         }
         return billetRepository.findByLigneReservationReservationClientId(clientId, pageable)
                 .map(ticketMapper::toResponse);
+    }
+
+    // perimetre : ADMIN tout ; CLIENT sa reservation ; ORGANISATEUR les reservations de SES evenements ; autres : refuse
+    private void checkAccess(Reservation reservation, AuthenticatedUser currentUser) {
+        switch (currentUser.role()) {
+            case ADMIN -> { }
+            case CLIENT -> {
+                if (!reservation.getClient().getId().equals(currentUser.id())) {
+                    throw new ForbiddenOperationException("Cette réservation ne vous appartient pas");
+                }
+            }
+            case ORGANISATEUR -> {
+                if (!reservation.getEvent().getOrganisateur().getId().equals(currentUser.id())) {
+                    throw new ForbiddenOperationException("Cette réservation ne concerne pas vos événements");
+                }
+            }
+            default -> throw new ForbiddenOperationException("Accès refusé pour votre rôle");
+        }
     }
 }

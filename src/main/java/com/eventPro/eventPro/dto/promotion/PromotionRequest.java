@@ -5,8 +5,6 @@ import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.UUID;
 
 public record PromotionRequest(
 
@@ -31,11 +29,8 @@ public record PromotionRequest(
 
         @NotNull(message = "Le nombre maximum d'utilisations est obligatoire")
         @Min(value = 1, message = "Au moins 1 utilisation")
-        Integer maxUtilisations,
+        Integer maxUtilisations
 
-        // TEMPORAIRE : sera remplacé par l'utilisateur connecté (Spring Security)
-        @NotNull(message = "L'organisateur est obligatoire")
-        UUID organisateurId
 ) {
     public PromotionRequest{
         code = code == null ? null : code.strip().toUpperCase();
